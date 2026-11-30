@@ -7,6 +7,7 @@ Project: DisputeDesk AI – an AI agent that triages bank dispute complaints.
 - entity: JPA entities
 - dto: Java records for requests and responses
 - enums: enum types
+- tools: classes with Spring AI @Tool methods the LLM can call
 
 ## Backend rules
 - Package: com.bijila.disputedesk

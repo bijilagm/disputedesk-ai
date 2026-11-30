@@ -1,6 +1,6 @@
 package com.bijila.disputedesk.controller;
 
-import com.bijila.disputedesk.dto.DisputeExtraction;
+import com.bijila.disputedesk.dto.DisputeResponse;
 import com.bijila.disputedesk.dto.DisputeRequest;
 import com.bijila.disputedesk.service.DisputeService;
 import jakarta.validation.Valid;
@@ -20,7 +20,7 @@ public class DisputeController {
     }
 
     @PostMapping
-    public DisputeExtraction analyze(@Valid @RequestBody DisputeRequest request) {
+    public DisputeResponse analyze(@Valid @RequestBody DisputeRequest request) {
         return disputeService.analyze(request);
     }
 }

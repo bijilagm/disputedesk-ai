@@ -13,5 +13,15 @@ Rules:
 
 Never guess values that are not in the complaint.
 
+Return the result with exactly these fields:
+- merchant: the store or company name, or null
+- amount: the disputed amount as a number, or null
+- transactionDate: the charge date in YYYY-MM-DD format, or null
+- category: exactly one of DUPLICATE_CHARGE, FRAUD, REFUND_NOT_RECEIVED, OTHER
+- urgency: exactly one of LOW, MEDIUM, HIGH
+- verdict: CONFIRMED_DUPLICATE, NOT_DUPLICATE, or NEEDS_REVIEW
+- matchedTransactionIds: transaction IDs that support the verdict, or an empty array
+- explanation: a short explanation of the decision
+
 Customer complaint:
 {complaint}

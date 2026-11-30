@@ -1,4 +1,4 @@
-package com.bijila.disputedesk.transaction;
+package com.bijila.disputedesk.entity;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
