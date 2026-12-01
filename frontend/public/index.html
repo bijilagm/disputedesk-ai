@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a43">
+    <title>DisputeDesk AI</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #172b4d;
+        background: #f3f6fa;
+        font-synthesis: none;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        background:
+          radial-gradient(ellipse at 82% 0%, rgba(74, 144, 226, .12), transparent 34rem),
+          #f3f6fa;
+      }
+
+      header {
+        padding: 22px max(24px, calc((100% - 1040px) / 2));
+        color: #fff;
+        background: #102a43;
+        box-shadow: 0 3px 14px rgba(16, 42, 67, .16);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        max-width: 1040px;
+        margin: 0 auto;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border-radius: 12px;
+        background: #1d72c9;
+        font-size: 19px;
+        font-weight: 800;
+      }
+
+      .brand-name { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+      .brand-note { margin-top: 2px; color: #bdd2e5; font-size: 12px; }
+
+      main {
+        width: min(100% - 40px, 760px);
+        margin: 48px auto 72px;
+      }
+
+      .intro { margin-bottom: 24px; }
+      .eyebrow {
+        color: #2672b8;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+      }
+
+      h1 { margin: 8px 0; color: #102a43; font-size: clamp(28px, 5vw, 36px); letter-spacing: -.04em; }
+      .intro p { margin: 0; color: #61758a; font-size: 15px; line-height: 1.6; }
+
+      .panel {
+        padding: clamp(20px, 4vw, 32px);
+        border: 1px solid #e1e8f0;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 12px 34px rgba(16, 42, 67, .07);
+      }
+
+      .field { margin-bottom: 22px; }
+      label { display: block; margin-bottom: 8px; color: #263d55; font-size: 13px; font-weight: 700; }
+      select, textarea {
+        width: 100%;
+        border: 1px solid #cbd6e2;
+        border-radius: 9px;
+        background: #fff;
+        color: #172b4d;
+        font: inherit;
+        font-size: 14px;
+        transition: border-color .15s, box-shadow .15s;
+      }
+
+      select { height: 46px; padding: 0 12px; }
+      textarea { min-height: 132px; padding: 13px 14px; line-height: 1.55; resize: vertical; }
+      select:focus, textarea:focus { border-color: #3182ce; outline: 0; box-shadow: 0 0 0 3px rgba(49, 130, 206, .15); }
+      textarea::placeholder { color: #91a0b0; }
+
+      .examples { margin: -4px 0 24px; }
+      .examples-label { margin-bottom: 10px; color: #74869a; font-size: 12px; font-weight: 600; }
+      .example-list { display: flex; flex-wrap: wrap; gap: 8px; }
+      .example-button {
+        padding: 8px 11px;
+        border: 1px solid #d6e0ea;
+        border-radius: 20px;
+        background: #f8fafc;
+        color: #38536d;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .example-button:hover { border-color: #8db9df; background: #f0f7fd; color: #185b98; }
+      .submit-button {
+        display: inline-flex;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        padding: 0 21px;
+        border: 0;
+        border-radius: 9px;
+        background: #176fbb;
+        color: #fff;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(23, 111, 187, .2);
+      }
+
+      .submit-button:hover:not(:disabled) { background: #125d9f; }
+      .submit-button:disabled { cursor: wait; opacity: .76; }
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, .4);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin .7s linear infinite;
+      }
+
+      [hidden] { display: none !important; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .loading-note { margin: 12px 0 0; color: #718399; font-size: 12px; }
+
+      .error-box {
+        margin-top: 20px;
+        padding: 14px 16px;
+        border: 1px solid #f1b6b6;
+        border-radius: 10px;
+        background: #fff1f1;
+        color: #9c2929;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .result-card {
+        margin-top: 22px;
+        overflow: hidden;
+        border: 1px solid #dce5ee;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 9px 24px rgba(16, 42, 67, .06);
+      }
+
+      .result-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 21px 23px;
+        border-bottom: 1px solid #e7edf3;
+      }
+
+      .result-heading h2 { margin: 0; color: #102a43; font-size: 17px; }
+      .result-heading p { margin: 5px 0 0; color: #75869a; font-size: 12px; }
+      .verdict {
+        flex: 0 0 auto;
+        padding: 7px 10px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: .06em;
+      }
+
+      .verdict-confirmed_duplicate { background: #def5e8; color: #167445; }
+      .verdict-match_found { background: #e0efff; color: #175f9f; }
+      .verdict-no_match { background: #edf0f3; color: #536273; }
+      .verdict-needs_review { background: #fff0d9; color: #a45b0a; }
+      .verdict-unknown { background: #edf0f3; color: #536273; }
+      .recommended {
+        margin: 0;
+        padding: 12px 23px;
+        border-bottom: 1px solid #e7edf3;
+        background: #f2f8fd;
+        color: #175f9f;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.5;
+      }
+
+      .result-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; padding: 22px 23px; }
+      .detail-label { margin-bottom: 5px; color: #8090a2; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      .detail-value { overflow-wrap: anywhere; color: #243b53; font-size: 14px; line-height: 1.5; }
+      .detail-wide { grid-column: 1 / -1; }
+
+      @media (max-width: 520px) {
+        header { padding: 18px 20px; }
+        main { width: min(100% - 28px, 760px); margin-top: 32px; }
+        .result-heading { flex-direction: column; }
+        .result-details { grid-template-columns: 1fr; gap: 16px; }
+        .detail-wide { grid-column: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">D</div>
+        <div>
+          <div class="brand-name">DisputeDesk AI</div>
+          <div class="brand-note">Dispute analysis workspace</div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <div class="eyebrow">Customer support</div>
+        <h1 id="page-title">Analyze a dispute</h1>
+        <p>Share the customer's concern and we'll check it against their transaction history.</p>
+      </section>
+
+      <section class="panel" aria-label="Dispute details">
+        <form id="dispute-form">
+          <div class="field">
+            <label for="customer-id">Customer</label>
+            <select id="customer-id" name="customerId" required>
+              <option value="C001">C001</option>
+              <option value="C002">C002</option>
+              <option value="C003">C003</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="complaint">Customer complaint</label>
+            <textarea id="complaint" name="text" placeholder="Describe the charge or issue in the customer's own words…" required></textarea>
+          </div>
+
+          <div class="examples">
+            <div class="examples-label">Try an example</div>
+            <div class="example-list">
+              <button class="example-button" type="button" data-customer="C001" data-complaint="I was charged 89.99 twice at Amazon on Nov 3, please fix this">Amazon duplicate</button>
+              <button class="example-button" type="button" data-customer="C002" data-complaint="There is a 249 dollar Apple charge I never made. Someone used my card!">Apple fraud</button>
+              <button class="example-button" type="button" data-customer="C003" data-complaint="I was charged 500 dollars at Tesla yesterday and I never shopped there">Tesla unknown charge</button>
+              <button class="example-button" type="button" data-customer="C003" data-complaint="something is wrong with my account">Vague</button>
+            </div>
+          </div>
+
+          <button class="submit-button" id="analyze-button" type="submit">
+            <span id="button-spinner" class="spinner" aria-hidden="true" hidden></span>
+            <span id="button-label">Analyze</span>
+          </button>
+          <p class="loading-note" id="loading-note" role="status" hidden>Analyzing your dispute. This can take up to 10 seconds…</p>
+        </form>
+
+        <div class="error-box" id="error-message" role="alert" hidden></div>
+        <article class="result-card" id="result-card" aria-live="polite" hidden></article>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById("dispute-form");
+      const customerSelect = document.getElementById("customer-id");
+      const complaintInput = document.getElementById("complaint");
+      const analyzeButton = document.getElementById("analyze-button");
+      const buttonLabel = document.getElementById("button-label");
+      const buttonSpinner = document.getElementById("button-spinner");
+      const loadingNote = document.getElementById("loading-note");
+      const errorMessage = document.getElementById("error-message");
+      const resultCard = document.getElementById("result-card");
+
+      document.querySelectorAll(".example-button").forEach((button) => {
+        button.addEventListener("click", () => {
+          customerSelect.value = button.dataset.customer;
+          complaintInput.value = button.dataset.complaint;
+          complaintInput.focus();
+        });
+      });
+
+      function setLoading(isLoading) {
+        analyzeButton.disabled = isLoading;
+        buttonSpinner.hidden = !isLoading;
+        loadingNote.hidden = !isLoading;
+        buttonLabel.textContent = isLoading ? "Analyzing…" : "Analyze";
+      }
+
+      function displayValue(value, fallback = "—") {
+        if (value === null || value === undefined || value === "") return fallback;
+        if (Array.isArray(value)) return value.length ? value.join(", ") : fallback;
+        return String(value);
+      }
+
+      function addDetail(container, label, value, wide = false) {
+        const detail = document.createElement("div");
+        if (wide) detail.className = "detail-wide";
+
+        const heading = document.createElement("div");
+        heading.className = "detail-label";
+        heading.textContent = label;
+
+        const content = document.createElement("div");
+        content.className = "detail-value";
+        content.textContent = displayValue(value);
+
+        detail.append(heading, content);
+        container.append(detail);
+      }
+
+      function showResult(data) {
+        resultCard.replaceChildren();
+
+        const heading = document.createElement("div");
+        heading.className = "result-heading";
+
+        const titleGroup = document.createElement("div");
+        const title = document.createElement("h2");
+        title.textContent = "Analysis complete";
+        const subtitle = document.createElement("p");
+        subtitle.textContent = "Review the findings below.";
+        titleGroup.append(title, subtitle);
+
+        const verdict = document.createElement("span");
+        const verdictValue = displayValue(data.verdict, "NEEDS_REVIEW");
+        const verdictClass = verdictValue.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        verdict.className = `verdict verdict-${verdictClass}`;
+        verdict.textContent = verdictValue.replace(/_/g, " ");
+        heading.append(titleGroup, verdict);
+        resultCard.append(heading);
+
+        if (Object.prototype.hasOwnProperty.call(data, "recommendedAction") && data.recommendedAction) {
+          const recommended = document.createElement("p");
+          recommended.className = "recommended";
+          recommended.textContent = `Recommended: ${data.recommendedAction}`;
+          resultCard.append(recommended);
+        }
+
+        const details = document.createElement("div");
+        details.className = "result-details";
+        addDetail(details, "Merchant", data.merchant);
+        addDetail(details, "Amount", data.amount);
+        addDetail(details, "Transaction date", data.transactionDate);
+        addDetail(details, "Category", data.category);
+        addDetail(details, "Urgency", data.urgency);
+        addDetail(details, "Matched transaction IDs", data.matchedTransactionIds);
+        addDetail(details, "Explanation", data.explanation, true);
+        addDetail(details, "Attempts", data.attempts);
+        resultCard.append(details);
+        resultCard.hidden = false;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        errorMessage.hidden = true;
+        resultCard.hidden = true;
+        setLoading(true);
+
+        try {
+          const response = await fetch("/api/disputes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              customerId: customerSelect.value,
+              text: complaintInput.value.trim(),
+            }),
+          });
+
+          let data;
+          try {
+            data = await response.json();
+          } catch {
+            data = {};
+          }
+
+          if (!response.ok) {
+            const message = response.status === 503
+              ? "Backend service unavailable. Please try again shortly."
+              : response.status === 400
+                ? (data.error || data.message || "Please check the customer and complaint details.")
+                : (data.error || data.message || "We couldn't analyze this dispute. Please try again.");
+            errorMessage.textContent = `${response.status}: ${message}`;
+            errorMessage.hidden = false;
+            return;
+          }
+
+          if (!data || typeof data !== "object" || Array.isArray(data)) {
+            errorMessage.textContent = "The dispute service returned an invalid response. Please try again.";
+            errorMessage.hidden = false;
+            return;
+          }
+
+          showResult(data);
+        } catch {
+          errorMessage.textContent = "Unable to reach the dispute service. Please try again.";
+          errorMessage.hidden = false;
+        } finally {
+          setLoading(false);
+        }
+      });
+    </script>
+  </body>
+</html>
