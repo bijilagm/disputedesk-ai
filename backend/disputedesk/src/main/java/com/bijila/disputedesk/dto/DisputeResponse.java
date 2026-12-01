@@ -1,6 +1,7 @@
 package com.bijila.disputedesk.dto;
 
 import com.bijila.disputedesk.enums.DisputeCategory;
+import com.bijila.disputedesk.enums.RecommendedAction;
 import com.bijila.disputedesk.enums.Urgency;
 import com.bijila.disputedesk.enums.Verdict;
 
@@ -17,6 +18,7 @@ public record DisputeResponse(
         Verdict verdict,
         List<Long> matchedTransactionIds,
         String explanation,
+        RecommendedAction recommendedAction,
         int attempts
 ) {
 }

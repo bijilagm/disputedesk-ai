@@ -5,15 +5,19 @@ import com.bijila.disputedesk.dto.DisputeRequest;
 import com.bijila.disputedesk.dto.DisputeResponse;
 import com.bijila.disputedesk.entity.Transaction;
 import com.bijila.disputedesk.enums.DisputeCategory;
+import com.bijila.disputedesk.enums.RecommendedAction;
 import com.bijila.disputedesk.enums.Urgency;
 import com.bijila.disputedesk.enums.Verdict;
 import com.bijila.disputedesk.service.impl.DisputeServiceImpl;
+import com.bijila.disputedesk.service.impl.ActionServiceImpl;
 import com.bijila.disputedesk.repository.TransactionRepository;
 import com.bijila.disputedesk.validator.DisputeAnalysisValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class DisputeServiceImplTest {
@@ -49,7 +55,7 @@ class DisputeServiceImplTest {
 
     private DisputeServiceImpl service(int maxAttempts) {
         return new DisputeServiceImpl(chatClient,
-                "prompts/analyze-v2.st", validator, maxAttempts, repository);
+                "prompts/analyze-v2.st", validator, maxAttempts, repository, new ActionServiceImpl());
     }
 
     private DisputeAnalysis validAnalysis() {
@@ -75,6 +81,7 @@ class DisputeServiceImplTest {
 
         assertEquals(1, result.attempts());
         assertEquals(Verdict.CONFIRMED_DUPLICATE, result.verdict());
+        assertEquals(RecommendedAction.REFUND_DUPLICATE, result.recommendedAction());
     }
 
     @Test
@@ -110,8 +117,36 @@ class DisputeServiceImplTest {
 
         assertEquals(2, result.attempts());
         assertEquals(Verdict.NEEDS_REVIEW, result.verdict());
+        assertEquals(RecommendedAction.ESCALATE_TO_HUMAN, result.recommendedAction());
         assertTrue(result.matchedTransactionIds().isEmpty());
-        assertTrue(result.explanation().startsWith("Sent to human review:"));
+        assertEquals("Sent to human review: the AI answer did not pass validation.", result.explanation());
+    }
+
+    @Test
+    void llmFailureReturnsGenericExplanation() {
+        when(responseSpec.entity(DisputeAnalysis.class))
+                .thenThrow(new RuntimeException("secret provider diagnostic"));
+
+        DisputeResponse result = service(2).analyze(new DisputeRequest("C001", "Complaint"));
+
+        assertEquals(2, result.attempts());
+        assertEquals("Sent to human review: the AI service could not complete the analysis.",
+                result.explanation());
+        assertTrue(!result.explanation().contains("secret provider diagnostic"));
+        verify(responseSpec, times(2)).entity(DisputeAnalysis.class);
+    }
+
+    @Test
+    void authenticationFailureDoesNotRetry() {
+        when(responseSpec.entity(DisputeAnalysis.class))
+                .thenThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "Unauthorized"));
+
+        DisputeResponse result = service(2).analyze(new DisputeRequest("C001", "Complaint"));
+
+        assertEquals(1, result.attempts());
+        assertEquals("Sent to human review: the AI service could not complete the analysis.",
+                result.explanation());
+        verify(responseSpec, times(1)).entity(DisputeAnalysis.class);
     }
 
     @Test
@@ -130,6 +165,6 @@ class DisputeServiceImplTest {
         DisputeResponse result = service(1).analyze(new DisputeRequest("C001", "Amazon charged twice"));
 
         assertEquals(Verdict.NEEDS_REVIEW, result.verdict());
-        assertTrue(result.explanation().contains("another customer"));
+        assertEquals("Sent to human review: the AI answer did not pass validation.", result.explanation());
     }
 }

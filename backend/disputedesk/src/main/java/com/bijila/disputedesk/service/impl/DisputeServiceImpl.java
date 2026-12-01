@@ -3,11 +3,14 @@ package com.bijila.disputedesk.service.impl;
 import com.bijila.disputedesk.dto.DisputeAnalysis;
 import com.bijila.disputedesk.dto.DisputeResponse;
 import com.bijila.disputedesk.dto.DisputeRequest;
+import com.bijila.disputedesk.enums.RecommendedAction;
 import com.bijila.disputedesk.enums.Verdict;
 import com.bijila.disputedesk.repository.TransactionRepository;
+import com.bijila.disputedesk.service.ActionService;
 import com.bijila.disputedesk.service.DisputeService;
 import com.bijila.disputedesk.tools.TransactionTools;
 import com.bijila.disputedesk.validator.DisputeAnalysisValidator;
+import com.openai.errors.OpenAIServiceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -15,6 +18,8 @@ import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.List;
 
@@ -28,26 +33,31 @@ public class DisputeServiceImpl implements DisputeService {
     private final DisputeAnalysisValidator validator;
     private final int maxAttempts;
     private final TransactionRepository transactionRepository;
+    private final ActionService actionService;
 
     public DisputeServiceImpl(ChatClient chatClient,
                               @Value("${disputedesk.ai.prompt-file}") String promptFile,
                               DisputeAnalysisValidator validator,
                               @Value("${disputedesk.ai.max-attempts:2}") int maxAttempts,
-                              TransactionRepository transactionRepository) {
+                              TransactionRepository transactionRepository,
+                              ActionService actionService) {
         this.chatClient = chatClient;
         this.promptFile = promptFile;
         this.validator = validator;
         this.maxAttempts = Math.max(1, maxAttempts);
         this.transactionRepository = transactionRepository;
+        this.actionService = actionService;
     }
 
     @Override
     public DisputeResponse analyze(DisputeRequest request) {
         String previousComplaint = request.text();
-        String reason = "No valid response received";
+        String fallbackMessage = "the AI answer did not pass validation.";
+        int attempts = 0;
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            List<String> errors;
+            attempts = attempt;
+            DisputeAnalysis analysis;
 
             try {
                 log.info("Using prompt file: {}", promptFile);
@@ -55,29 +65,39 @@ public class DisputeServiceImpl implements DisputeService {
                 var prompt = promptTemplate.create(java.util.Map.of(
                         "complaint", previousComplaint,
                         "today", java.time.LocalDate.now().toString()));
-                DisputeAnalysis analysis = chatClient.prompt(prompt)
+                analysis = chatClient.prompt(prompt)
                         .tools(new TransactionTools(transactionRepository, request.customerId()))
                         .call()
                         .entity(DisputeAnalysis.class);
-
-                errors = validator.validate(request, analysis);
-                if (errors.isEmpty()) {
-                    List<Long> matchedIds = analysis.matchedTransactionIds() == null
-                            ? List.of()
-                            : analysis.matchedTransactionIds();
-                    return new DisputeResponse(analysis.merchant(), analysis.amount(), analysis.transactionDate(),
-                            analysis.category(), analysis.urgency(), analysis.verdict(), matchedIds,
-                            analysis.explanation(), attempt);
-                }
-
-                reason = String.join("; ", errors);
             } catch (RuntimeException exception) {
-                errors = List.of("LLM call or response parsing failed: " + exception.getMessage());
-                reason = String.join("; ", errors);
+                log.error("LLM call failed for customerId {}", request.customerId(), exception);
+                fallbackMessage = "the AI service could not complete the analysis.";
+                if (isAuthenticationError(exception)) {
+                    break;
+                }
+                if (attempt < maxAttempts) {
+                    previousComplaint = request.text()
+                            + "\nYour previous answer could not be processed. Please try again.";
+                }
+                continue;
             }
 
-            log.warn("Dispute analysis attempt {} failed: {}", attempt, reason);
+            List<String> errors = analysis == null
+                    ? List.of("AI response must not be null")
+                    : validator.validate(request, analysis);
+            if (errors.isEmpty()) {
+                List<Long> matchedIds = analysis.matchedTransactionIds() == null
+                        ? List.of()
+                        : analysis.matchedTransactionIds();
+                RecommendedAction recommendedAction = actionService.decide(analysis);
+                return new DisputeResponse(analysis.merchant(), analysis.amount(), analysis.transactionDate(),
+                        analysis.category(), analysis.urgency(), analysis.verdict(), matchedIds,
+                        analysis.explanation(), recommendedAction, attempt);
+            }
 
+            String reason = String.join("; ", errors);
+            log.warn("Dispute analysis attempt {} failed validation: {}", attempt, reason);
+            fallbackMessage = "the AI answer did not pass validation.";
             if (attempt < maxAttempts) {
                 previousComplaint = request.text()
                         + "\nYour previous answer was invalid because: " + reason
@@ -85,7 +105,28 @@ public class DisputeServiceImpl implements DisputeService {
             }
         }
 
-        return new DisputeResponse(null, null, null, null, null, Verdict.NEEDS_REVIEW,
-                List.of(), "Sent to human review: " + reason, maxAttempts);
+        DisputeAnalysis fallback = new DisputeAnalysis(null, null, null, null, null,
+                Verdict.NEEDS_REVIEW, List.of(), "Sent to human review: " + fallbackMessage);
+        RecommendedAction recommendedAction = actionService.decide(fallback);
+        return new DisputeResponse(null, null, null, null, null, fallback.verdict(),
+                List.of(), fallback.explanation(), recommendedAction, attempts);
+    }
+
+    private boolean isAuthenticationError(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OpenAIServiceException openAIException
+                    && openAIException.statusCode() == 401) {
+                return true;
+            }
+            if (cause instanceof RestClientResponseException responseException
+                    && responseException.getStatusCode().value() == 401) {
+                return true;
+            }
+            if (cause instanceof WebClientResponseException responseException
+                    && responseException.getStatusCode().value() == 401) {
+                return true;
+            }
+        }
+        return false;
     }
 }
