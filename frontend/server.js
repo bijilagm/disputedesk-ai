@@ -25,6 +25,21 @@ app.post("/api/disputes", async (req, res) => {
   return res.status(backendResponse.status).json(responseBody);
 });
 
+app.get("/api/customers/:customerId/transactions", async (req, res) => {
+  let backendResponse;
+
+  try {
+    backendResponse = await fetch(
+      `${backendUrl}/api/customers/${encodeURIComponent(req.params.customerId)}/transactions`
+    );
+  } catch {
+    return res.status(503).json({ error: "Backend service unavailable" });
+  }
+
+  const responseBody = await backendResponse.json();
+  return res.status(backendResponse.status).json(responseBody);
+});
+
 app.listen(port, () => {
   console.log(`DisputeDesk AI is listening on port ${port}`);
 });

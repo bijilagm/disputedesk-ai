@@ -11,4 +11,5 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     List<Transaction> findByCustomerIdAndAmount(String customerId, BigDecimal amount);
     List<Transaction> findByCustomerIdAndMerchantContainingIgnoreCase(String customerId, String merchant);
+    List<Transaction> findByCustomerIdOrderByTransactionDateDesc(String customerId);
 }

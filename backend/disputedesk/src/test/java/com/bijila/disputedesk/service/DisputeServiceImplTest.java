@@ -82,6 +82,8 @@ class DisputeServiceImplTest {
         assertEquals(1, result.attempts());
         assertEquals(Verdict.CONFIRMED_DUPLICATE, result.verdict());
         assertEquals(RecommendedAction.REFUND_DUPLICATE, result.recommendedAction());
+        assertEquals("analyze-v2", result.promptVersion());
+        assertTrue(result.durationMs() >= 0);
     }
 
     @Test
@@ -120,6 +122,8 @@ class DisputeServiceImplTest {
         assertEquals(RecommendedAction.ESCALATE_TO_HUMAN, result.recommendedAction());
         assertTrue(result.matchedTransactionIds().isEmpty());
         assertEquals("Sent to human review: the AI answer did not pass validation.", result.explanation());
+        assertEquals("analyze-v2", result.promptVersion());
+        assertTrue(result.durationMs() >= 0);
     }
 
     @Test

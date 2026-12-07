@@ -34,6 +34,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final int maxAttempts;
     private final TransactionRepository transactionRepository;
     private final ActionService actionService;
+    private final String promptVersion;
 
     public DisputeServiceImpl(ChatClient chatClient,
                               @Value("${disputedesk.ai.prompt-file}") String promptFile,
@@ -47,10 +48,12 @@ public class DisputeServiceImpl implements DisputeService {
         this.maxAttempts = Math.max(1, maxAttempts);
         this.transactionRepository = transactionRepository;
         this.actionService = actionService;
+        this.promptVersion = getPromptVersion(promptFile);
     }
 
     @Override
     public DisputeResponse analyze(DisputeRequest request) {
+        long startedAt = System.nanoTime();
         String previousComplaint = request.text();
         String fallbackMessage = "the AI answer did not pass validation.";
         int attempts = 0;
@@ -92,7 +95,8 @@ public class DisputeServiceImpl implements DisputeService {
                 RecommendedAction recommendedAction = actionService.decide(analysis);
                 return new DisputeResponse(analysis.merchant(), analysis.amount(), analysis.transactionDate(),
                         analysis.category(), analysis.urgency(), analysis.verdict(), matchedIds,
-                        analysis.explanation(), recommendedAction, attempt);
+                        analysis.explanation(), recommendedAction, attempt, promptVersion,
+                        elapsedMillis(startedAt));
             }
 
             String reason = String.join("; ", errors);
@@ -109,7 +113,19 @@ public class DisputeServiceImpl implements DisputeService {
                 Verdict.NEEDS_REVIEW, List.of(), "Sent to human review: " + fallbackMessage);
         RecommendedAction recommendedAction = actionService.decide(fallback);
         return new DisputeResponse(null, null, null, null, null, fallback.verdict(),
-                List.of(), fallback.explanation(), recommendedAction, attempts);
+                List.of(), fallback.explanation(), recommendedAction, attempts, promptVersion,
+                elapsedMillis(startedAt));
+    }
+
+    private String getPromptVersion(String promptFile) {
+        int separator = Math.max(promptFile.lastIndexOf('/'), promptFile.lastIndexOf('\\'));
+        String fileName = promptFile.substring(separator + 1);
+        int extension = fileName.lastIndexOf('.');
+        return extension < 0 ? fileName : fileName.substring(0, extension);
+    }
+
+    private long elapsedMillis(long startedAt) {
+        return (System.nanoTime() - startedAt) / 1_000_000;
     }
 
     private boolean isAuthenticationError(Throwable exception) {

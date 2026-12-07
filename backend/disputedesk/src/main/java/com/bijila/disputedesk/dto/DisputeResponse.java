@@ -19,6 +19,8 @@ public record DisputeResponse(
         List<Long> matchedTransactionIds,
         String explanation,
         RecommendedAction recommendedAction,
-        int attempts
+        int attempts,
+        String promptVersion,
+        long durationMs
 ) {
 }
