@@ -10,3 +10,6 @@ checks them against real transactions, and routes unclear cases to a human.
 
 ## Architecture
 User → Node.js front end → Spring Boot backend → OpenAI + PostgreSQL
+
+<img width="1703" height="952" alt="image" src="https://github.com/user-attachments/assets/866f6a13-90df-42e5-aebf-80dd3ea97807" />
+
