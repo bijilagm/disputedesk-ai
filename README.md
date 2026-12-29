@@ -1,4 +1,4 @@
-**Live demo:** https://disputedesk-ui-bijila.azurewebsites.net
+**Live demo:** https://disputedesk-ui.onrender.com
 # DisputeDesk AI
 
 An AI agent that reads bank customer dispute complaints, extracts the key details,
